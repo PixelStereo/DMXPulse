@@ -60,6 +60,7 @@ jobs:
           cmake --build build --parallel 4
           ctest --test-dir build --output-on-failure --timeout 90
       - name: Package and install Debian package
+        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         env:
           PLATFORM: ${{ matrix.platform }}
           ARCH: ${{ matrix.arch }}
@@ -70,7 +71,9 @@ jobs:
           apt-get install -y ./dist/*.deb
           DMXPulse --smoke-test -platform offscreen
       - uses: actions/upload-artifact@v4
+        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         with:
+          compression-level: 0
           name: package-${{ matrix.platform }}
           path: dist/*
           if-no-files-found: error
@@ -113,12 +116,15 @@ jobs:
           cmake --build build --parallel 3
           ctest --test-dir build --output-on-failure --timeout 90
       - name: Bundle, verify and smoke-test packages
+        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         env:
           APP_ARCH: ${{ matrix.arch }}
           RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         run: python3 scripts/package_desktop.py macos --arch "$APP_ARCH"
       - uses: actions/upload-artifact@v4
+        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         with:
+          compression-level: 0
           name: package-macos-${{ matrix.arch }}
           path: dist/*
           if-no-files-found: error
@@ -160,15 +166,19 @@ jobs:
           ctest --test-dir build --output-on-failure --timeout 90
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Install NSIS
+        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         run: |
           choco install nsis --yes --no-progress
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Package Qt and MSVC runtime, build and start the installer
+        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         env:
           RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         run: python scripts/package_desktop.py windows
       - uses: actions/upload-artifact@v4
+        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         with:
+          compression-level: 0
           name: package-windows
           path: dist/*
           if-no-files-found: error
