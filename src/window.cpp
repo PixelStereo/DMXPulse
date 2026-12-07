@@ -305,11 +305,15 @@ Window::Window(quint16 artPort, quint16 sacnPort, const QString &settingsFile)
   auto help = menuBar()->addMenu("Help");
   auto about = help->addAction("About DMXPulse");
   connect(about, &QAction::triggered, this, [this] {
-    QMessageBox::about(this, "About DMXPulse",
-                       "<b>DMXPulse</b><br>Art-Net and sACN network DMX "
-                       "monitor.<br>PixelStereo · AGPL-3.0 license<br><a "
-                       "href=\"https://github.com/PixelStereo/"
-                       "DMXPulse\">Project and source code</a>");
+    QMessageBox box(this);
+    box.setWindowTitle("About DMXPulse");
+    box.setIconPixmap(QPixmap(":/brand/logo.png").scaled(96, 96, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    box.setTextFormat(Qt::RichText);
+    box.setText("<b>DMXPulse</b><br>Art-Net and sACN network DMX "
+                "monitor.<br>PixelStereo · AGPL-3.0 license<br><a "
+                "href=\"https://github.com/PixelStereo/"
+                "DMXPulse\">Project and source code</a>");
+    box.exec();
   });
   auto legal = help->addAction("Licenses");
   connect(legal, &QAction::triggered, this, [this] {

@@ -4,6 +4,7 @@ int main(int argc, char **argv) {
   app.setOrganizationName("PixelStereo");
   app.setApplicationName("DMXPulse");
   app.setApplicationVersion(DMXPULSE_VERSION);
+  app.setWindowIcon(QIcon(":/brand/logo.png"));
   QCommandLineParser parser;
   parser.addHelpOption();
   parser.addVersionOption();
