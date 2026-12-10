@@ -225,13 +225,17 @@ jobs:
           merge-multiple: true
       - name: Validate complete package set
         run: python3 scripts/release.py verify
+      - id: submodules
+        uses: PixelStereo/pxs-core/.github/actions/submodule-notes@main
+        continue-on-error: true
       - name: Publish only the complete release
         env:
+          SUBMODULE_NOTES: ${{ steps.submodules.outputs.notes }}
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release create "$RELEASE_TAG" --verify-tag --draft --title "DMXPulse $RELEASE_TAG" --generate-notes
+            gh release create "$RELEASE_TAG" --verify-tag --draft --title "DMXPulse $RELEASE_TAG" --generate-notes --notes "$SUBMODULE_NOTES"
           fi
           python3 - <<'PY'
           import json, os, subprocess, sys
