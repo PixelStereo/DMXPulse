@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/mark.svg" width="84" alt="DMXPulse"></p>
 <h1 align="center">DMXPulse</h1>
 <p align="center"><strong>See the signal. Find the problem. Take control.</strong></p>
-<p align="center">A clear view of your Art-Net and sACN lighting network.<br>512 channels. Live values. No guesswork.</p>
+<p align="center">A clear view of your Art-Net and sACN lighting network.<br>512 channels. Live values. No guesswork.<br>Free and open source, for macOS, Windows, Linux and Raspberry Pi.</p>
 <p align="center">
   <a href="#your-first-signal">Quick start</a> ·
   <a href="docs/guide.md">User guide</a> ·
@@ -59,7 +59,7 @@ For a same-device loopback test, choose the local `127.0.0.1` adapter and use `1
 
 ## Pick up where you left off
 
-Your adapter, universe, addresses, levels, selected channel and workspace layout are saved automatically. Startup options let you resume listening and optionally transmission. The universe list and the monitor share one workspace; click a channel to set its output level. On phones and tablets, the panels stack vertically.
+Your adapter, universe, addresses, levels, selected channel and workspace layout are saved automatically. Startup options let you resume listening and optionally transmission. The universe list and the monitor share one workspace; click a channel to set its output level.
 
 ## Small details that matter
 
