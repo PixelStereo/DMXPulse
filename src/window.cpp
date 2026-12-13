@@ -441,7 +441,7 @@ Window::Window(quint16 artPort, quint16 sacnPort, const QString &settingsFile)
   connect(copy, &QPushButton::clicked, this, [this] {
     QVector<int> set;
     for (int i = 0; i < 512; ++i)
-      if (overrides.testBit(i))
+      if (output.overrides()[i])
         set << i + 1;
     followInput->setChecked(true);
     release(set);
@@ -449,8 +449,7 @@ Window::Window(quint16 artPort, quint16 sacnPort, const QString &settingsFile)
     render();
   });
   connect(zero, &QPushButton::clicked, this, [this] {
-    output.fill(0);
-    overrides.fill(true);
+    output.blackout();
     log("EDIT · All output channels set to 0");
     render();
   });
@@ -540,7 +539,7 @@ void Window::start() {
   }
   autoSelectPending = !send->isChecked();
   heldInput.clear();
-  heldExternal.clear();
+  output.clearHistory();
   iface->setEnabled(false);
   status->setText(QString("Listening on Art-Net %1:%2 · sACN UDP %3")
                       .arg(monitor.artNetAddress())
@@ -563,11 +562,8 @@ void Window::join(int u) {
     status->setText(error);
 }
 void Window::applyOutput(const QVector<int> &channels, int level) {
-  prepareOutput();
-  for (int number : channels) {
-    overrides.setBit(number - 1);
-    output[number - 1] = char(level);
-  }
+  for (int number : channels)
+    output.set(number, level);
   render();
 }
 void Window::log(const QString &message) {
@@ -611,35 +607,19 @@ QByteArray Window::merged(bool externalOnly, bool *live) {
           : pxs::dmx::MergeMode::HTP,
       externalOnly, live);
 }
-void Window::prepareOutput() {
-  if (!followInput->isChecked())
-    return;
-  auto base = merged(true);
-  auto key =
-      QString("%1/%2").arg(protocol->currentIndex()).arg(universe->value());
-  if (!base.isEmpty())
-    heldExternal[key] = base;
-  else
-    base = heldExternal.value(key);
-  if (base.size() != 512)
-    return;
-  for (int ch = 0; ch < 512; ++ch)
-    if (!overrides.testBit(ch))
-      output[ch] = base[ch];
+void Window::followExternal(const QByteArray &external) {
+  if (followInput->isChecked())
+    output.follow({protocol->currentIndex() == 1, universe->value()},
+                  std::string_view(external.constData(),
+                                   static_cast<size_t>(external.size())));
 }
-// Back to the network: each channel follows the other devices again, or goes
-// to zero when there is nothing received to follow
+QByteArray Window::outputBytes() const {
+  const auto &levels = output.levels();
+  return QByteArray(reinterpret_cast<const char *>(levels.data()), levels.size());
+}
 void Window::release(const QVector<int> &numbers) {
   for (int number : numbers)
-    overrides.clearBit(number - 1);
-  prepareOutput();
-  const QString key = currentUniverseKey();
-  const bool baseline = followInput->isChecked() &&
-                        (!merged(true).isEmpty() ||
-                         heldExternal.value(key).size() == 512);
-  if (!baseline)
-    for (int number : numbers)
-      output[number - 1] = 0;
+    output.release(number);
 }
 void Window::render() {
   monitor.prune();
@@ -683,8 +663,7 @@ void Window::render() {
     else
       items.insert(key, item);
   }
-  const QString current =
-      QString("%1/%2").arg(protocol->currentIndex()).arg(universe->value());
+  const QString current = currentUniverseKey();
   for (auto i = universes.cbegin(); i != universes.cend(); ++i) {
     auto item = items.value(i.key());
     if (!item) {
@@ -722,7 +701,8 @@ void Window::render() {
     else
       ++i;
   sourceHint->setVisible(streams.isEmpty());
-  prepareOutput();
+  const QByteArray others = merged(true);
+  followExternal(others);
   bool live = false;
   QByteArray rx = merged(false, &live);
   if (!rx.isEmpty())
@@ -733,10 +713,11 @@ void Window::render() {
   const bool hasInput = rx.size() == 512;
   pxs::dmx::ChannelGrid::State state;
   state.received = hasInput ? rx : QByteArray();
-  const QByteArray others = merged(true);
   state.others = others.size() == 512 ? others : QByteArray();
-  state.output = output;
-  state.overridden = overrides;
+  state.output = outputBytes();
+  state.overridden.resize(512);
+  for (int i = 0; i < 512; ++i)
+    state.overridden.setBit(i, output.overrides()[i]);
   state.following = followInput->isChecked();
   grid->setState(state);
   const int active = grid->activeCount();
@@ -796,13 +777,14 @@ pxs::dmx::Frame Window::outputFrame() {
   pxs::dmx::Frame f;
   f.sacn = protocol->currentIndex();
   f.universe = universe->value();
-  f.values = output;
+  f.values = outputBytes();
   f.name = "DMXPulse";
   f.priority = priority->value();
   return f;
 }
 void Window::transmit() {
-  prepareOutput();
+  if (followInput->isChecked())
+    followExternal(merged(true));
   const auto f = outputFrame();
   QString error;
   if (!tx.send(f, QHostAddress(destination->text()), &error)) {
@@ -853,9 +835,6 @@ void Window::restoreSettings() {
   universe->setValue(s.value("network/universe", 0).toInt());
   destination->setText(s.value("output/destination").toString());
   priority->setValue(s.value("output/priority", 100).toInt());
-  auto savedOutput = s.value("output/values").toByteArray();
-  if (savedOutput.size() == 512)
-    output = savedOutput;
   grid->setCurrentChannel(s.value("view/channel", 1).toInt());
   activeChannelsOnly->setChecked(
       s.value("view/activeChannelsOnly", false).toBool());
@@ -873,17 +852,14 @@ void Window::restoreSettings() {
       universeMergeModes[key] = qBound(0, s.value(key).toInt(), 1);
   }
   s.endGroup();
-  // The former global choice belongs to the previously selected universe;
-  // newly visited universes keep the default HTP mode.
-  if (s.contains("view/mergeMode") &&
-      !universeMergeModes.contains(currentUniverseKey()))
-    universeMergeModes[currentUniverseKey()] =
-        qBound(0, s.value("view/mergeMode").toInt(), 1);
   syncMergeMode();
   followInput->setChecked(s.value("output/followInput", true).toBool());
-  auto mask = s.value("output/overrides").toByteArray();
-  for (int i = 0; i < 512; ++i)
-    overrides.setBit(i, mask.size() == 512 ? mask[i] != 0 : output[i] != 0);
+  const QByteArray savedValues = s.value("output/values").toByteArray();
+  const QByteArray savedOverrides = s.value("output/overrides").toByteArray();
+  output.restore(std::string_view(savedValues.constData(),
+                                  static_cast<size_t>(savedValues.size())),
+                 std::string_view(savedOverrides.constData(),
+                                  static_cast<size_t>(savedOverrides.size())));
   restoreState(s.value("window/docks").toByteArray());
   pauseLog->setChecked(s.value("log/paused", false).toBool());
   resumeReceive->setChecked(s.value("startup/receive", true).toBool());
@@ -900,7 +876,6 @@ void Window::restoreSettings() {
 void Window::saveSettings() {
   auto &s = *settings;
   s.setValue("window/geometry", saveGeometry());
-  s.remove("window/splitterV2");
   s.setValue("window/splitterV3", split->saveState());
   s.setValue("network/cid", tx.cid());
   s.setValue("network/interface", iface->currentData(Qt::UserRole + 1));
@@ -908,12 +883,9 @@ void Window::saveSettings() {
   s.setValue("network/universe", universe->value());
   s.setValue("output/destination", destination->text());
   s.setValue("output/priority", priority->value());
-  s.setValue("output/values", output);
-  s.remove("view/gridMode");
-  s.remove("view/inspectorTab");
+  s.setValue("output/values", outputBytes());
   s.setValue("window/docks", saveState());
   s.setValue("log/paused", pauseLog->isChecked());
-  s.remove("view/mergeMode");
   s.remove("view/mergeModes");
   s.beginGroup("view/mergeModes");
   for (auto i = universeMergeModes.cbegin(); i != universeMergeModes.cend();
@@ -923,13 +895,12 @@ void Window::saveSettings() {
   s.setValue("output/followInput", followInput->isChecked());
   QByteArray mask(512, 0);
   for (int i = 0; i < 512; ++i)
-    mask[i] = overrides.testBit(i) ? 1 : 0;
+    mask[i] = output.overrides()[i] ? 1 : 0;
   s.setValue("output/overrides", mask);
   s.setValue("view/channel", grid->currentChannel());
   s.setValue("view/activeChannelsOnly", activeChannelsOnly->isChecked());
   s.setValue("view/diagnostics", showDiagnostics->isChecked());
   s.setValue("view/sources", showSources->isChecked());
-  s.remove("view/output");
   s.setValue("startup/receive", resumeReceive->isChecked());
   s.setValue("startup/transmit", resumeSend->isChecked());
   s.setValue("session/listening", listen->isChecked());

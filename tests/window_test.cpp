@@ -4,6 +4,33 @@
 class WindowTest : public QObject {
   Q_OBJECT
 private slots:
+  void outputFollowsEachUniverse() {
+    OutputState out;
+    const OutputState::Universe art{false, 1}, sacn{true, 1};
+    std::string frame(512, 0);
+    frame.front() = char(255);
+    frame.back() = char(128);
+    out.set(1, 0);
+    out.follow(art, frame);
+    QCOMPARE(out.levels().front(), 0);
+    QCOMPARE(out.levels().back(), 128);
+    out.release(1);
+    out.follow(art, {});
+    QCOMPARE(out.levels().front(), 255);
+    frame.front() = 65;
+    out.follow(sacn, frame);
+    QCOMPARE(out.levels().front(), 65);
+    out.follow(art, {});
+    QCOMPARE(out.levels().front(), 255);
+    out.clearHistory();
+    out.blackout();
+    out.release(1);
+    out.follow(art, {});
+    QCOMPARE(out.levels().front(), 0);
+    out.follow(art, frame);
+    QCOMPARE(out.levels().front(), 65);
+    QCOMPARE(out.levels().back(), 0);
+  }
   void activeChannelsFilter_data() {
     QTest::addColumn<bool>("sacn");
     QTest::newRow("artnet") << false;
@@ -609,10 +636,10 @@ private slots:
     QTemporaryDir dir;
     const auto file = dir.filePath("settings.ini");
     {
-      QSettings legacy(file, QSettings::IniFormat);
-      legacy.setValue("view/mergeMode", 1);
-      legacy.setValue("network/protocol", 0);
-      legacy.setValue("network/universe", 0);
+      QSettings settings(file, QSettings::IniFormat);
+      settings.setValue("view/mergeModes/0/0", 1);
+      settings.setValue("network/protocol", 0);
+      settings.setValue("network/universe", 0);
     }
     {
       Window w(24454, 24568, file);
@@ -620,7 +647,6 @@ private slots:
       auto protocol = w.findChild<QComboBox *>("protocol");
       auto universe = w.findChild<QSpinBox *>("universe");
       auto grid = w.findChild<QTableWidget *>();
-      // Migrate the old global mode only onto the last selected universe.
       QCOMPARE(mode->currentIndex(), 1);
       universe->setValue(1);
       QCOMPARE(mode->currentIndex(), 0);
@@ -698,7 +724,6 @@ private slots:
       QCOMPARE(mode->currentIndex(), 0);
     }
     QSettings saved(file, QSettings::IniFormat);
-    QVERIFY(!saved.contains("view/mergeMode"));
     QCOMPARE(saved.value("view/mergeModes/0/0").toInt(), 0);
     QCOMPARE(saved.value("view/mergeModes/0/1").toInt(), 1);
     QCOMPARE(saved.value("view/mergeModes/1/2").toInt(), 1);
