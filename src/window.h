@@ -3,7 +3,7 @@
 #include <pxs/DmxNet.h>
 #include <QtNetwork>
 #include <QtWidgets>
-#include <array>
+#include "output_state.h"
 #include <memory>
 class Window : public QMainWindow {
   Q_OBJECT
@@ -17,8 +17,8 @@ private:
   pxs::dmx::Monitor monitor;
   pxs::dmx::Transmitter tx;
   QTimer refresh, sendTimer;
-  QMap<QString, QByteArray> heldInput, heldExternal;
-  QBitArray overrides = QBitArray(512, false);
+  QMap<QString, QByteArray> heldInput;
+  OutputState output;
   QCheckBox *followInput;
   QComboBox *mergeMode;
   QMap<QString, int> universeMergeModes;
@@ -29,14 +29,14 @@ private:
   QStringList pendingLog;
   QCheckBox *pauseLog;
   QByteArray merged(bool externalOnly, bool *live = nullptr);
-  void prepareOutput();
+  void followExternal(const QByteArray &external);
+  QByteArray outputBytes() const;
   void log(const QString &message);
   QLabel *sourceHint;
   quint64 sent = 0;
   bool workspaceSaved = false;
   bool autoSelectPending = true;
   void selectUniverse(int protocolIndex, int address);
-  QByteArray output = QByteArray(512, 0);
   QComboBox *iface, *protocol;
   QSpinBox *universe, *priority;
   QLineEdit *destination;
