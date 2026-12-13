@@ -609,7 +609,9 @@ QByteArray Window::merged(bool externalOnly, bool *live) {
 }
 void Window::followExternal(const QByteArray &external) {
   if (followInput->isChecked())
-    output.follow({protocol->currentIndex() == 1, universe->value()}, external);
+    output.follow({protocol->currentIndex() == 1, universe->value()},
+                  std::string_view(external.constData(),
+                                   static_cast<size_t>(external.size())));
 }
 QByteArray Window::outputBytes() const {
   const auto &levels = output.levels();
@@ -852,8 +854,12 @@ void Window::restoreSettings() {
   s.endGroup();
   syncMergeMode();
   followInput->setChecked(s.value("output/followInput", true).toBool());
-  output.restore(s.value("output/values").toByteArray(),
-                 s.value("output/overrides").toByteArray());
+  const QByteArray savedValues = s.value("output/values").toByteArray();
+  const QByteArray savedOverrides = s.value("output/overrides").toByteArray();
+  output.restore(std::string_view(savedValues.constData(),
+                                  static_cast<size_t>(savedValues.size())),
+                 std::string_view(savedOverrides.constData(),
+                                  static_cast<size_t>(savedOverrides.size())));
   restoreState(s.value("window/docks").toByteArray());
   pauseLog->setChecked(s.value("log/paused", false).toBool());
   resumeReceive->setChecked(s.value("startup/receive", true).toBool());
