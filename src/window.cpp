@@ -626,7 +626,7 @@ void Window::render() {
   const auto stats = monitor.stats();
   const auto &streams = monitor.streams();
   QMap<QString, QList<const pxs::dmx::Stream *>> universes;
-  for (const auto &stream : streams)
+  for (const auto &[id, stream] : streams)
     universes[QString("%1/%2")
                   .arg(int(stream.frame.sacn))
                   .arg(stream.frame.universe)]
@@ -675,8 +675,9 @@ void Window::render() {
     for (auto stream : i.value()) {
       if (monitor.live(*stream))
         ++liveCount;
-      origins << stream->ip + (stream->own ? " · DMXPulse output"
-                                           : " · " + stream->frame.name);
+      origins << QString::fromStdString(stream->ip) +
+                     (stream->own ? QString(" · DMXPulse output")
+                                  : " · " + QString::fromStdString(stream->frame.name));
     }
     auto f = i.value().first()->frame;
     QString text =
@@ -700,7 +701,7 @@ void Window::render() {
       i = heldInput.erase(i);
     else
       ++i;
-  sourceHint->setVisible(streams.isEmpty());
+  sourceHint->setVisible(streams.empty());
   const QByteArray others = merged(true);
   followExternal(others);
   bool live = false;
@@ -777,7 +778,7 @@ pxs::dmx::Frame Window::outputFrame() {
   pxs::dmx::Frame f;
   f.sacn = protocol->currentIndex();
   f.universe = universe->value();
-  f.values = outputBytes();
+  f.values.assign(output.levels().begin(), output.levels().end());
   f.name = "DMXPulse";
   f.priority = priority->value();
   return f;

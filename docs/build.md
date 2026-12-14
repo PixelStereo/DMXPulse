@@ -4,7 +4,7 @@ For installation and everyday use, see the [user guide](guide.md). This document
 
 ## Requirements
 
-- CMake 3.21+, a C++17 compiler, and Qt 6.4+ Core/Gui/Widgets/Network.
+- CMake 3.21+, a C++20 compiler, and Qt 6.4+ Core/Gui/Widgets/Network.
 - Qt Test for desktop regression tests; use `-DBUILD_TESTING=OFF` for application-only builds.
 - Python 3.10+ for packaging and release checks.
 
