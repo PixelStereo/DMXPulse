@@ -72,6 +72,12 @@ Window::Window(quint16 artPort, quint16 sacnPort, const QString &settingsFile)
         iface->setItemData(iface->count() - 1, n.name(), Qt::UserRole + 1);
       }
     int index = iface->findData(previous, Qt::UserRole + 1);
+    if (index < 0 && !previous.isEmpty()) {
+      // The chosen adapter is gone: it stays chosen, not replaced in silence
+      index = iface->count();
+      iface->addItem(previous + " [unavailable]", 0);
+      iface->setItemData(index, previous, Qt::UserRole + 1);
+    }
     if (index >= 0)
       iface->setCurrentIndex(index);
     else
@@ -85,6 +91,7 @@ Window::Window(quint16 artPort, quint16 sacnPort, const QString &settingsFile)
   };
   populate();
   auto rescan = new QPushButton("Refresh");
+  rescan->setObjectName("rescan");
   rescan->setToolTip("Find available network adapters");
   connect(rescan, &QPushButton::clicked, this, populate);
   protocol = new QComboBox;
@@ -270,13 +277,12 @@ Window::Window(quint16 artPort, quint16 sacnPort, const QString &settingsFile)
                                      "Log files (*.log);;All files (*)");
     if (path.isEmpty())
       return;
-    QFile file(path);
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text) ||
+        file.write((eventLog->toPlainText() + "\n" + pendingLog.join('\n'))
+                       .toUtf8()) < 0 ||
+        !file.commit())
       status->setText("Could not save log: " + file.errorString());
-      return;
-    }
-    file.write(
-        (eventLog->toPlainText() + "\n" + pendingLog.join('\n')).toUtf8());
   });
   metrics = new QLabel;
   metrics->setObjectName("muted");
