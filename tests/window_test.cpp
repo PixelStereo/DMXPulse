@@ -40,6 +40,19 @@ private slots:
     QCOMPARE(out.levels().front(), 65);
     QCOMPARE(out.levels().back(), 0);
   }
+  void anAdapterThatIsGoneStaysChosen() {
+    QTemporaryDir dir;
+    Window w(30454, 30568, dir.filePath("settings.ini"));
+    auto iface = w.findChild<QComboBox *>("networkInterface");
+    iface->addItem("usb9", 0);
+    iface->setItemData(iface->count() - 1, "usb9", Qt::UserRole + 1);
+    iface->setCurrentIndex(iface->count() - 1);
+    w.findChild<QPushButton *>("rescan")->click();
+    QCOMPARE(iface->currentData(Qt::UserRole + 1).toString(), "usb9");
+    QVERIFY(iface->currentText().contains("unavailable"));
+    w.findChild<QPushButton *>("listen")->setChecked(true);
+    QVERIFY(!w.findChild<QPushButton *>("listen")->isChecked());
+  }
   void activeChannelsFilter_data() {
     QTest::addColumn<bool>("sacn");
     QTest::newRow("artnet") << false;
