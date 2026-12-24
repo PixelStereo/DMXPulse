@@ -1,6 +1,7 @@
 #pragma once
 #include <pxs/ChannelGrid.h>
 #include <pxs/DmxNet.h>
+#include <pxs/LoopPump.h>
 #include <QtNetwork>
 #include <QtWidgets>
 #include "output_state.h"
@@ -14,7 +15,9 @@ public:
 
 private:
   quint16 artPort, sacnPort;
-  pxs::dmx::Monitor monitor;
+  pxs::core::net::Loop loop; // the network's, run by Qt
+  pxs::LoopPump pump{loop};
+  pxs::dmx::Monitor monitor{loop};
   pxs::dmx::Transmitter tx;
   QTimer refresh, sendTimer;
   QMap<QString, QByteArray> heldInput;
