@@ -300,7 +300,8 @@ private slots:
     QTest::qWait(150);
     QCOMPARE(grid->item(0, 0)->text(), QString("1\n231"));
     QCOMPARE(grid->item(0, 0)->background().color(), QColor(231, 231, 231));
-    QTRY_VERIFY(grid->item(0, 0)->toolTip().contains("Output: 127"));
+    QTRY_COMPARE(grid->item(0, 0)->data(Qt::UserRole + 1).toInt(), 127);
+    QVERIFY(grid->item(0, 0)->data(Qt::UserRole + 2).toBool());
     auto destination = w.findChild<QLineEdit *>("destination");
     destination->setText("127.0.0.1");
     send->click();
@@ -846,7 +847,8 @@ private slots:
     QCOMPARE(grid->item(0, 4)->text(), QString("5\n96"));
     f.values[4] = 20;
     source.writeDatagram(datagram(f), QHostAddress::LocalHost, 23454);
-    QTRY_VERIFY(grid->item(0, 4)->toolTip().contains("Output: 20"));
+    QTRY_COMPARE(grid->item(0, 4)->data(Qt::UserRole + 1).toInt(), 20);
+    QVERIFY(!grid->item(0, 4)->data(Qt::UserRole + 2).toBool());
     QCOMPARE(grid->item(8, 11)->text(), QString("268\n76"));
     w.findChild<QPushButton *>("releaseOverrides")->click();
     QTRY_COMPARE(grid->item(8, 11)->text(), QString("268\n0"));
@@ -854,7 +856,8 @@ private slots:
     w.findChild<QPushButton *>("transmit")->setChecked(false);
     // Returning output is excluded from the baseline even after TX stops.
     w.findChild<QPushButton *>("releaseOverrides")->click();
-    QTRY_VERIFY(grid->item(8, 11)->toolTip().contains("Output: 0"));
+    QTRY_COMPARE(grid->item(8, 11)->data(Qt::UserRole + 1).toInt(), 0);
+    QVERIFY(!grid->item(8, 11)->data(Qt::UserRole + 2).toBool());
   }
   void closePreservesSession() {
     QTemporaryDir dir;
